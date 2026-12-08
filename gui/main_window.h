@@ -26,7 +26,8 @@ private:
     RunMode runMode = RunMode::Stopped;
     Tick ticksLeft = 0;
     QTimer* timer;
-    std::vector<CpuSample> history;
+    CpuSample history[100];
+    int historySize = 0;
 
     QLabel* systemLabel;
     QLabel* messageLabel;

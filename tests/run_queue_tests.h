@@ -117,16 +117,16 @@ TEST_CASE(RunQueue_OrderedKeys) {
     queue.enqueue({3.0, 8});
     queue.enqueue({3.0, 5});
     auto keys = queue.orderedKeys();
-    ASSERT_EQ(keys.size(), 3);
-    ASSERT_EQ(keys[0].id, 5);
-    ASSERT_EQ(keys[1].id, 8);
-    ASSERT_EQ(keys[2].id, 1);
+    ASSERT_EQ(keys.GetSize(), 3);
+    ASSERT_EQ(keys.Get(0).id, 5);
+    ASSERT_EQ(keys.Get(1).id, 8);
+    ASSERT_EQ(keys.Get(2).id, 1);
     ASSERT_EQ(queue.size(), 3);
 }
 
 TEST_CASE(RunQueue_OrderedKeysEmpty) {
     RunQueue queue;
-    ASSERT_TRUE(queue.orderedKeys().empty());
+    ASSERT_TRUE(queue.orderedKeys().IsEmpty());
 }
 
 TEST_CASE(RunQueue_CopyCtorIndependent) {

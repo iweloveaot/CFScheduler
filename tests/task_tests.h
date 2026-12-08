@@ -21,7 +21,7 @@ TEST_CASE(Task_CreateCpuBurst) {
 
 TEST_CASE(Task_CreateMultipleBursts) {
     Task task(1, "io", 0, ioBursts());
-    ASSERT_EQ(task.burstList().size(), 3);
+    ASSERT_EQ(task.burstList().GetSize(), 3);
     ASSERT_TRUE(task.hasNextBurst());
     ASSERT_EQ(task.remainingCpuTime(), 2);
 }
@@ -67,31 +67,31 @@ TEST_CASE(Task_ZeroCpuDuration) {
 
 TEST_CASE(Task_ZeroIoDuration) {
     auto bursts = ioBursts();
-    bursts[1].interspace = 0;
+    bursts.Get(1).interspace = 0;
     ASSERT_THROW(Task(1, "one", 0, bursts), std::invalid_argument);
 }
 
 TEST_CASE(Task_FirstBurstIo) {
     auto bursts = ioBursts();
-    bursts[0].kind = Burst::Kind::IO;
+    bursts.Get(0).kind = Burst::Kind::IO;
     ASSERT_THROW(Task(1, "one", 0, bursts), std::invalid_argument);
 }
 
 TEST_CASE(Task_LastBurstIo) {
     auto bursts = ioBursts();
-    bursts.pop_back();
+    bursts.RemoveLast();
     ASSERT_THROW(Task(1, "one", 0, bursts), std::invalid_argument);
 }
 
 TEST_CASE(Task_AdjacentCpuBursts) {
     auto bursts = ioBursts();
-    bursts[1].kind = Burst::Kind::CPU;
+    bursts.Get(1).kind = Burst::Kind::CPU;
     ASSERT_THROW(Task(1, "one", 0, bursts), std::invalid_argument);
 }
 
 TEST_CASE(Task_AdjacentIoBursts) {
     auto bursts = ioBursts();
-    bursts[2].kind = Burst::Kind::IO;
+    bursts.Get(2).kind = Burst::Kind::IO;
     ASSERT_THROW(Task(1, "one", 0, bursts), std::invalid_argument);
 }
 
@@ -159,7 +159,7 @@ TEST_CASE(Task_CopyCtor) {
     original = Task(2, "other", 0, cpuOnly(9));
     ASSERT_EQ(copy.id(), 1);
     ASSERT_EQ(copy.taskName(), "one");
-    ASSERT_EQ(copy.burstList().size(), 3);
+    ASSERT_EQ(copy.burstList().GetSize(), 3);
 }
 
 TEST_CASE(Task_CopyAssign) {
@@ -168,7 +168,7 @@ TEST_CASE(Task_CopyAssign) {
     copy = original;
     ASSERT_EQ(copy.id(), 1);
     ASSERT_EQ(copy.remainingCpuTime(), 2);
-    ASSERT_EQ(copy.burstList().size(), 3);
+    ASSERT_EQ(copy.burstList().GetSize(), 3);
 }
 
 void run_task_tests() {

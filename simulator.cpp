@@ -7,39 +7,39 @@ Simulator::Simulator(SchedulerConfig config) : scheduler(config) {
 }
 
 const Task* Simulator::findTask(PID id) const {
-    if (id == 0 || id > taskList.size()) {
+    if (id == 0 || id > static_cast<PID>(taskList.GetSize())) {
         return nullptr;
     }
-    return &taskList[id - 1];
+    return &taskList.Get(static_cast<int>(id) - 1);
 }
 
 Task& Simulator::requireTask(PID id) {
     if (findTask(id) == nullptr) {
         throw std::invalid_argument("Unknown PID");
     }
-    return taskList[id - 1];
+    return taskList.Get(static_cast<int>(id) - 1);
 }
 
 PID Simulator::createTask(const std::string& name, int nice,
-                          const std::vector<Burst>& bursts) {
+                          const DynamicArray<Burst>& bursts) {
     std::uint64_t weight = scheduler.weightForNice(nice);
-    if (taskList.size() >= std::numeric_limits<PID>::max()) {
+    if (taskList.GetSize() == std::numeric_limits<int>::max()) {
         throw std::overflow_error("PID overflow");
     }
-    PID id = static_cast<PID>(taskList.size()) + 1;
+    PID id = static_cast<PID>(taskList.GetSize()) + 1;
     Task task(id, name, nice, bursts);
     task.shedEntity.weight = weight;
     task.stats.startTime = currentTime;
-    taskList.push_back(task);
+    taskList.Append(task);
 
     try {
-        scheduler.enqueueNew(id, taskList.back().shedEntity);
+        scheduler.enqueueNew(id, taskList.Get(taskList.GetSize() - 1).shedEntity);
     } catch (...) {
         // Удаляется только неудавшаяся новая запись. PID остаётся свободным.
-        taskList.pop_back();
+        taskList.RemoveLast();
         throw;
     }
-    taskList.back().state = Task::State::READY;
+    taskList.Get(taskList.GetSize() - 1).state = Task::State::READY;
     refreshMinVruntime();
     return id;
 }
@@ -77,11 +77,11 @@ void Simulator::unblockTask(PID id) {
     if (task.state != Task::State::BLOCKED || task.wakeTick.has_value()) {
         throw std::logic_error("Only a manually blocked task can be unblocked");
     }
-    pendingWoken.push_back(id);
+    pendingWoken.Append(id);
     try {
         scheduler.enqueueWoken(id, task.shedEntity);
     } catch (...) {
-        pendingWoken.pop_back();
+        pendingWoken.RemoveLast();
         throw;
     }
     task.state = Task::State::READY;
@@ -121,7 +121,7 @@ void Simulator::wakeDueTasks() {
     for (Task& task : taskList) {
         if (task.state == Task::State::BLOCKED && task.wakeTick.has_value() &&
             *task.wakeTick <= currentTime) {
-            pendingWoken.push_back(task.TaskID);
+            pendingWoken.Append(task.TaskID);
             scheduler.enqueueWoken(task.TaskID, task.shedEntity);
             task.finishIO();
             task.state = Task::State::READY;
@@ -215,17 +215,17 @@ void Simulator::tick() {
         nextEntity = task.shedEntity;
         scheduler.accountCpuTick(nextEntity);
         if (task.timeLastForCPU == 1 && task.hasNextBurst()) {
-            Tick ioDuration = task.bursts[task.curr_burst + 1].interspace;
+            Tick ioDuration = task.bursts.Get(task.curr_burst + 1).interspace;
             if (ioDuration > std::numeric_limits<Tick>::max() - boundary) {
                 throw std::overflow_error("IO wake time overflow");
             }
         }
     }
 
-    std::vector<PID> waiting;
+    DynamicArray<PID> waiting;
     for (const Task& task : taskList) {
         if (task.state == Task::State::READY) {
-            waiting.push_back(task.TaskID);
+            waiting.Append(task.TaskID);
         }
     }
 
@@ -258,7 +258,7 @@ void Simulator::tick() {
             preemptCurrent();
         }
     }
-    pendingWoken.clear();
+    pendingWoken.Clear();
     dispatchNext();
 
     for (PID id : waiting) {
@@ -306,7 +306,7 @@ RunResult Simulator::runUntilDone() {
 }
 
 void Simulator::setConfig(SchedulerConfig config) { scheduler.setConfig(config); }
-const std::vector<Task>& Simulator::tasks() const { return taskList; }
+const DynamicArray<Task>& Simulator::tasks() const { return taskList; }
 const RunQueue& Simulator::readyQueue() const { return scheduler.readyQueue(); }
 std::optional<PID> Simulator::currentTaskId() const { return cpu.current(); }
 Tick Simulator::now() const { return currentTime; }
@@ -318,7 +318,7 @@ SimulatorStats Simulator::stats() const {
     result.totalTicks = currentTime;
     result.busyTicks = busyTicks;
     result.contextSwitches = contextSwitches;
-    result.createdTasks = taskList.size();
+    result.createdTasks = taskList.GetSize();
     if (currentTime > 0) {
         result.cpuUtilization = 100.0 * busyTicks / currentTime;
     }
@@ -348,8 +348,8 @@ SimulatorStats Simulator::stats() const {
             ++dispatched;
         }
     }
-    if (!taskList.empty()) {
-        result.averageWaitingTime = static_cast<double>(waiting / taskList.size());
+    if (!taskList.IsEmpty()) {
+        result.averageWaitingTime = static_cast<double>(waiting / taskList.GetSize());
     }
     if (dispatched > 0) {
         result.averageResponseTime = static_cast<double>(response / dispatched);

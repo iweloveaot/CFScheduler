@@ -27,7 +27,7 @@ struct SimulatorStats {
 
 class Simulator {
 private:
-    std::vector<Task> taskList;
+    DynamicArray<Task> taskList;
     CPU cpu;
     CFSScheduler scheduler;
     Tick currentTime = 0;
@@ -35,7 +35,7 @@ private:
     Tick busyTicks = 0;
     Tick contextSwitches = 0;
     std::optional<PID> previousExecutedId;
-    std::vector<PID> pendingWoken;
+    DynamicArray<PID> pendingWoken;
 
     Task& requireTask(PID id);
     void wakeDueTasks();
@@ -48,7 +48,7 @@ private:
 public:
     explicit Simulator(SchedulerConfig config = SchedulerConfig{});
 
-    PID createTask(const std::string& name, int nice, const std::vector<Burst>& bursts);
+    PID createTask(const std::string& name, int nice, const DynamicArray<Burst>& bursts);
     const Task* findTask(PID id) const;
     void setNice(PID id, int nice);
     void blockTask(PID id);
@@ -60,7 +60,7 @@ public:
     RunResult runUntilDone();
     void setConfig(SchedulerConfig config);
 
-    const std::vector<Task>& tasks() const;
+    const DynamicArray<Task>& tasks() const;
     const RunQueue& readyQueue() const;
     std::optional<PID> currentTaskId() const;
     Tick now() const;

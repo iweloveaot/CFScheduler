@@ -7,12 +7,14 @@
 #include <limits>
 #include <sstream>
 
-std::vector<Burst> cpuOnly(Tick duration) {
-    return {{Burst::Kind::CPU, duration}};
+DynamicArray<Burst> cpuOnly(Tick duration) {
+    Burst items[] = {{Burst::Kind::CPU, duration}};
+    return DynamicArray<Burst>(items, 1);
 }
 
-std::vector<Burst> ioBursts() {
-    return {{Burst::Kind::CPU, 2}, {Burst::Kind::IO, 3}, {Burst::Kind::CPU, 1}};
+DynamicArray<Burst> ioBursts(Tick cpu = 2, Tick io = 3, Tick lastCpu = 1) {
+    Burst items[] = {{Burst::Kind::CPU, cpu}, {Burst::Kind::IO, io}, {Burst::Kind::CPU, lastCpu}};
+    return DynamicArray<Burst>(items, 3);
 }
 
 // Сравниваем всё доступное состояние до и после отклонённой команды.
@@ -56,7 +58,7 @@ std::string simulator_snapshot(const Simulator& simulator) {
 }
 
 void checkInvariants(const Simulator& simulator) {
-    std::vector<SchedulingKey> keys = simulator.readyQueue().orderedKeys();
+    DynamicArray<SchedulingKey> keys = simulator.readyQueue().orderedKeys();
     std::size_t readyCount = 0;
     std::size_t runningCount = 0;
     Tick cpuTime = 0;
@@ -91,15 +93,15 @@ void checkInvariants(const Simulator& simulator) {
             ASSERT_TRUE(!task.ioWakeTick().has_value());
         }
     }
-    ASSERT_TRUE(readyCount == keys.size());
+    ASSERT_TRUE(readyCount == static_cast<std::size_t>(keys.GetSize()));
     ASSERT_TRUE(readyCount == simulator.readyQueue().size());
     ASSERT_TRUE(runningCount <= 1);
     ASSERT_TRUE(simulator.currentTaskId().has_value() == (runningCount == 1));
     ASSERT_TRUE(cpuTime == simulator.stats().busyTicks);
     ASSERT_TRUE(simulator.stats().busyTicks <= simulator.now());
-    for (std::size_t i = 1; i < keys.size(); ++i) {
-        ASSERT_TRUE(keys[i - 1].vruntime < keys[i].vruntime ||
-               (keys[i - 1].vruntime == keys[i].vruntime && keys[i - 1].id < keys[i].id));
+    for (int i = 1; i < keys.GetSize(); ++i) {
+        ASSERT_TRUE(keys.Get(i - 1).vruntime < keys.Get(i).vruntime ||
+               (keys.Get(i - 1).vruntime == keys.Get(i).vruntime && keys.Get(i - 1).id < keys.Get(i).id));
     }
 }
 
@@ -108,9 +110,9 @@ void exerciseMixedCommands(Simulator& simulator) {
     for (int step = 0; step < 240; ++step) {
         if (step % 11 == 0) {
             simulator.createTask("mixed", step % 5 - 2,
-                {{Burst::Kind::CPU, 3}, {Burst::Kind::IO, 2}, {Burst::Kind::CPU, 4}});
+                ioBursts(3, 2, 4));
         }
-        PID id = static_cast<PID>(step) % simulator.tasks().size() + 1;
+        PID id = static_cast<PID>(step) % static_cast<PID>(simulator.tasks().GetSize()) + 1;
         const Task* task = simulator.findTask(id);
         switch (step % 7) {
             case 0:

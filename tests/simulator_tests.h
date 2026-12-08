@@ -6,7 +6,7 @@
 TEST_CASE(Simulator_DefaultCtor) {
     Simulator simulator;
     ASSERT_EQ(simulator.now(), 0);
-    ASSERT_TRUE(simulator.tasks().empty());
+    ASSERT_TRUE(simulator.tasks().IsEmpty());
     ASSERT_TRUE(simulator.readyQueue().empty());
     ASSERT_FALSE(simulator.currentTaskId().has_value());
     checkInvariants(simulator);
@@ -230,8 +230,8 @@ TEST_CASE(Simulator_IoTaskCompletes) {
 
 TEST_CASE(Simulator_SimultaneousIoWake) {
     Simulator simulator;
-    simulator.createTask("first", 0, {{Burst::Kind::CPU, 1}, {Burst::Kind::IO, 2}, {Burst::Kind::CPU, 1}});
-    simulator.createTask("second", 0, {{Burst::Kind::CPU, 1}, {Burst::Kind::IO, 1}, {Burst::Kind::CPU, 1}});
+    simulator.createTask("first", 0, ioBursts(1, 2, 1));
+    simulator.createTask("second", 0, ioBursts(1, 1, 1));
     simulator.run(3);
     ASSERT_EQ(simulator.findTask(1)->ioWakeTick(), 4);
     ASSERT_EQ(simulator.findTask(2)->ioWakeTick(), 4);
@@ -307,7 +307,7 @@ TEST_CASE(Simulator_KillReady) {
     ASSERT_TRUE(simulator.readyQueue().empty());
     ASSERT_EQ(simulator.findTask(1)->statistics().reason, TaskStats::Reason::Killed);
     ASSERT_EQ(simulator.findTask(1)->statistics().terminateTime, 0);
-    ASSERT_EQ(simulator.tasks().size(), 1);
+    ASSERT_EQ(simulator.tasks().GetSize(), 1);
     checkInvariants(simulator);
 }
 
@@ -482,8 +482,7 @@ TEST_CASE(Simulator_FirstDispatchTimeNotOverwritten) {
 
 TEST_CASE(Simulator_IoWakeOverflowPreservesState) {
     Simulator simulator;
-    simulator.createTask("overflow", 0, {{Burst::Kind::CPU, 1},
-        {Burst::Kind::IO, std::numeric_limits<Tick>::max()}, {Burst::Kind::CPU, 1}});
+    simulator.createTask("overflow", 0, ioBursts(1, std::numeric_limits<Tick>::max(), 1));
     simulator.tick();
     std::string before = simulator_snapshot(simulator);
     ASSERT_THROW(simulator.tick(), std::overflow_error);
@@ -652,7 +651,9 @@ TEST_CASE(Simulator_CreateInvalidSequence) {
     Simulator simulator;
     simulator.createTask("one", 0, cpuOnly(3));
     std::string before = simulator_snapshot(simulator);
-    ASSERT_THROW(simulator.createTask("bad", 0, {{Burst::Kind::CPU, 1}, {Burst::Kind::IO, 1}}), std::invalid_argument);
+    DynamicArray<Burst> bursts = ioBursts(1, 1, 1);
+    bursts.RemoveLast();
+    ASSERT_THROW(simulator.createTask("bad", 0, bursts), std::invalid_argument);
     ASSERT_EQ(simulator_snapshot(simulator), before);
     ASSERT_EQ(simulator.createTask("next", 0, cpuOnly(1)), 2);
 }

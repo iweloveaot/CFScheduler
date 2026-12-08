@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <string>
-#include <vector>
+#include "lib/dynamic_array.h"
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -51,9 +51,9 @@ class Task {
         std::string name = "";
         State state = State::NEW;
         int nice = 0;
-        std::vector<Burst> bursts;
+        DynamicArray<Burst> bursts;
 
-        std::size_t curr_burst = 0;
+        int curr_burst = 0;
         Tick timeLastForCPU = 0;
         std::optional<Tick> wakeTick;
 
@@ -63,23 +63,23 @@ class Task {
     public:
         Task() = default;
         
-        Task(PID id, std::string name, int nice, std::vector<Burst> bursts) : TaskID(id), name(name), nice(nice), bursts(bursts) {
-            if (id == 0 || name.empty() || nice < -2 || nice > 2 || bursts.empty()) {
+        Task(PID id, std::string name, int nice, const DynamicArray<Burst>& bursts) : TaskID(id), name(name), nice(nice), bursts(bursts) {
+            if (id == 0 || name.empty() || nice < -2 || nice > 2 || bursts.IsEmpty()) {
                 throw std::invalid_argument("Invalid task parameters");
             }
-            if (bursts.size() % 2 == 0) {
+            if (bursts.GetSize() % 2 == 0) {
                 throw std::invalid_argument("Bursts must follow CPU (IO CPU)*");
             }
-            for (std::size_t i = 0; i < bursts.size(); ++i) {
+            for (int i = 0; i < bursts.GetSize(); ++i) {
                 Burst::Kind expected = Burst::Kind::CPU;
                 if (i % 2 == 1) {
                     expected = Burst::Kind::IO;
                 }
-                if (bursts[i].kind != expected || bursts[i].interspace == 0) {
+                if (bursts.Get(i).kind != expected || bursts.Get(i).interspace == 0) {
                     throw std::invalid_argument("Invalid burst kind or duration");
                 }
             }
-            timeLastForCPU = bursts[0].interspace;
+            timeLastForCPU = bursts.Get(0).interspace;
         } 
 
         bool consumeCpuTick() {
@@ -91,15 +91,15 @@ class Task {
         }
 
         bool hasNextBurst() const {
-            return (curr_burst + 1 < bursts.size());
+            return (curr_burst + 1 < bursts.GetSize());
         }
 
         void startIO(Tick boundary) {
             if (state != State::RUNNING || timeLastForCPU != 0 || !hasNextBurst() ||
-                bursts[curr_burst + 1].kind != Burst::Kind::IO) {
+                bursts.Get(curr_burst + 1).kind != Burst::Kind::IO) {
                 throw std::logic_error("Task cannot start IO");
             }
-            Tick duration = bursts[curr_burst + 1].interspace;
+            Tick duration = bursts.Get(curr_burst + 1).interspace;
             if (duration > std::numeric_limits<Tick>::max() - boundary) {
                 throw std::overflow_error("IO wake time overflow");
             }
@@ -109,12 +109,12 @@ class Task {
 
         void finishIO() {
             if (state != State::BLOCKED || !wakeTick.has_value() || !hasNextBurst() ||
-                bursts[curr_burst].kind != Burst::Kind::IO ||
-                bursts[curr_burst + 1].kind != Burst::Kind::CPU) {
+                bursts.Get(curr_burst).kind != Burst::Kind::IO ||
+                bursts.Get(curr_burst + 1).kind != Burst::Kind::CPU) {
                 throw std::logic_error("Task cannot finish IO");
             }
             ++curr_burst;
-            timeLastForCPU = bursts[curr_burst].interspace;
+            timeLastForCPU = bursts.Get(curr_burst).interspace;
             wakeTick.reset();
         }
 
@@ -122,7 +122,7 @@ class Task {
         const std::string& taskName() const { return name; }
         State currentState() const { return state; }
         int niceValue() const { return nice; }
-        const std::vector<Burst>& burstList() const { return bursts; }
+        const DynamicArray<Burst>& burstList() const { return bursts; }
         std::size_t currentBurstIndex() const { return curr_burst; }
         Tick remainingCpuTime() const { return timeLastForCPU; }
         std::optional<Tick> ioWakeTick() const { return wakeTick; }

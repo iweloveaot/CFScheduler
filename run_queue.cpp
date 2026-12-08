@@ -16,7 +16,7 @@ bool RunQueue::KeyLess::operator()(const SchedulingKey& a,
 
 void RunQueue::CollectKey::operator()(const SchedulingKey& key,
                                       const PID&) const {
-    keys.push_back(key);
+    keys.Append(key);
 }
 
 RunQueue::RunQueue() : tree(KeyLess{}) {
@@ -82,9 +82,8 @@ bool RunQueue::empty() const {
     return tree.empty();
 }
 
-std::vector<SchedulingKey> RunQueue::orderedKeys() const {
-    std::vector<SchedulingKey> keys;
-    keys.reserve(count);
+DynamicArray<SchedulingKey> RunQueue::orderedKeys() const {
+    DynamicArray<SchedulingKey> keys;
     tree.traverse(traversal::LNR{}, CollectKey{keys});
     return keys;
 }

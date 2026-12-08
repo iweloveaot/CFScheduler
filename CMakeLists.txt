@@ -10,7 +10,8 @@ include(CTest)
 
 add_library(scheduler_core
     simulator.cpp cfs_scheduler.cpp run_queue.cpp
-    simulator.h cfs_scheduler.h run_queue.h cpu.h task.h)
+    simulator.h cfs_scheduler.h run_queue.h cpu.h task.h
+    lib/dynamic_array.h lib/dynamic_array.tpp lib/exceptions.h)
 target_include_directories(scheduler_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 if(MSVC)
     target_compile_options(scheduler_core PUBLIC /utf-8 /W4)

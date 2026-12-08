@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <optional>
-#include <vector>
+#include "lib/dynamic_array.h"
 
 #include "task.h"
 #include "lib/rbTree.h"
@@ -15,7 +15,7 @@ private:
     };
 
     struct CollectKey {
-        std::vector<SchedulingKey>& keys;
+        DynamicArray<SchedulingKey>& keys;
         void operator()(const SchedulingKey& key, const PID& id) const;
     };
 
@@ -34,9 +34,9 @@ public:
     bool erase(SchedulingKey key);
     std::optional<SchedulingKey> peekMin() const;
     std::optional<PID> popMin();
-    std::size_t size() const;
+    std::size_t size() const; // length
     bool empty() const;
-    std::vector<SchedulingKey> orderedKeys() const;
+    DynamicArray<SchedulingKey> orderedKeys() const;
 };
 
 #endif

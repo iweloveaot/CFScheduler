@@ -196,7 +196,7 @@ void MainWindow::selectTask(PID id) {
 void MainWindow::refreshTasks() {
     std::optional<PID> selection = selectedId();
     QSignalBlocker blocker(tasksTable);
-    tasksTable->setRowCount(static_cast<int>(simulator.tasks().size()));
+    tasksTable->setRowCount(static_cast<int>(simulator.tasks().GetSize()));
     int row = 0;
     for (const Task& task : simulator.tasks()) {
         setCell(tasksTable, row, 0, ui::number(task.id()));
@@ -217,7 +217,7 @@ void MainWindow::refreshTasks() {
         setCell(tasksTable, row, 6, ui::number(task.scheduling().sumExecRuntime));
         QString kind = QStringLiteral("CPU");
         Tick remaining = task.remainingCpuTime();
-        if (task.burstList()[task.currentBurstIndex()].kind == Burst::Kind::IO) {
+        if (task.burstList().Get(static_cast<int>(task.currentBurstIndex())).kind == Burst::Kind::IO) {
             kind = QStringLiteral("IO");
             remaining = task.remainingIoTime(simulator.now());
         }
@@ -240,8 +240,8 @@ void MainWindow::refreshTasks() {
 }
 
 void MainWindow::refreshQueue() {
-    std::vector<SchedulingKey> keys = simulator.readyQueue().orderedKeys();
-    queueTable->setRowCount(static_cast<int>(keys.size()));
+    DynamicArray<SchedulingKey> keys = simulator.readyQueue().orderedKeys();
+    queueTable->setRowCount(static_cast<int>(keys.GetSize()));
     int row = 0;
     for (const SchedulingKey& key : keys) {
         const Task& task = *simulator.findTask(key.id);
@@ -260,9 +260,10 @@ void MainWindow::refreshQueue() {
 }
 
 void MainWindow::refreshHistory() {
-    historyTable->setColumnCount(static_cast<int>(history.size()));
+    historyTable->setColumnCount(historySize);
     int column = 0;
-    for (const CpuSample& sample : history) {
+    for (int i = 0; i < historySize; ++i) {
+        const CpuSample& sample = history[i];
         historyTable->setHorizontalHeaderItem(column,
             new QTableWidgetItem(QStringLiteral("[%1, %2)").arg(ui::number(sample.start), ui::number(sample.start + 1))));
         QString label = QStringLiteral("IDLE");
@@ -276,8 +277,8 @@ void MainWindow::refreshHistory() {
         historyTable->item(0, column)->setForeground(QColor(25, 30, 40));
         ++column;
     }
-    if (!history.empty()) {
-        historyTable->scrollToItem(historyTable->item(0, static_cast<int>(history.size()) - 1));
+    if (historySize > 0) {
+        historyTable->scrollToItem(historyTable->item(0, historySize - 1));
     }
 }
 
@@ -383,7 +384,11 @@ void MainWindow::createTask() {
         return;
     }
     try {
-        PID id = simulator.createTask(dialog.taskName(), dialog.niceValue(), dialog.bursts());
+        DynamicArray<Burst> bursts;
+        for (const Burst& burst : dialog.bursts()) {
+            bursts.Append(burst);
+        }
+        PID id = simulator.createTask(dialog.taskName(), dialog.niceValue(), bursts);
         refreshViews();
         selectTask(id);
         messageLabel->setText(QStringLiteral("Создана задача PID ") + ui::number(id));
@@ -416,10 +421,14 @@ bool MainWindow::advanceOneTick() {
         showError(QString::fromUtf8(error.what()));
         return false;
     }
-    if (history.size() == 100) {
-        history.erase(history.begin());
+    if (historySize == 100) {
+        for (int i = 1; i < historySize; ++i) {
+            history[i - 1] = history[i];
+        }
+        --historySize;
     }
-    history.push_back(sample);
+    history[historySize] = sample;
+    ++historySize;
     refreshViews();
     return true;
 }
